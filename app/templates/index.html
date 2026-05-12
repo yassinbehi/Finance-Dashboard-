@@ -1,30 +1,121 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
     <head>
-        <title>Hello World!</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>yassin's Finance Dashboard</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.5.1/chart.min.js"></script>
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js"></script>
     </head>
-<body>
-    <h1>Hello World</h1>
-    <!--
-    <script src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.5.1/chart.min.js'></script>
-    -->
-    <input type='text' id='income' placeholder='enter income'>
-    <button type='button' id='addincome'>Add Income</button>
-    <br><br>
-    <input type='text' id='outcome' placeholder="enter outcome">
-    <button type='button' id='addoutcome'>Add Outcome</button>
-    <br>
-    <br>
-    <center>
-    <input type='text' id='shown' placeholder="show on month (eg : 10 )" style='width: 240px;'><button id='showb'>Submit</button> </p>
-    </center>
-    <canvas id='canvas'></canvas>
-    <p id='total_income'></p>
-    <p id='total_outcome'></p>
-    <p id='avg_income'></p>
-    <o id='avg_outcome'></o>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.5.1/chart.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js" integrity="sha512-q/dWJ3kcmjBLU4Qc47E4A9kTB4m3wuTY7vkFJDTZKjTs8jhyGQnaUrxa0Ytd0ssMZhbNua9hE+E7Qv1j+DyZwA==" crossorigin="anonymous"></script>
-    <script src='https://ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js'></script>
-    <script type='text/javascript' src='{{url_for("static", filename="js/script.js")}}'></script>
-</body>
+    <body>
+        <div class="app-shell">
+            <header class="hero">
+                
+                <div class="hero-actions">
+                    <button id="theme-toggle" class="secondary">Dark theme</button>
+                </div>
+            </header>
+
+            <div class="notification" id="notification"></div>
+
+            <div class="grid">
+                <section class="card">
+                    <h2>New transaction</h2>
+                    <div class="input-group">
+                        <label for="record-type">Type</label>
+                        <select id="record-type">
+                            <option value="income">Income</option>
+                            <option value="outcome">Outcome</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="amount">Amount</label>
+                        <input type="number" id="amount" placeholder="Enter amount" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="record-date">Date</label>
+                        <input type="date" id="record-date">
+                    </div>
+                    <button type="button" id="add-record">Add record</button>
+                </section>
+
+                <section class="card">
+                    <h2>Summary controls</h2>
+                    <div class="input-group">
+                        <span class="label-title">View mode</span>
+                        <div class="toggle-group">
+                            <button type="button" class="mode-btn active" data-view="monthly">Monthly</button>
+                            <button type="button" class="mode-btn" data-view="yearly">Yearly</button>
+                        </div>
+                    </div>
+                    <div class="input-group monthly-panel">
+                        <label for="month-picker">Month</label>
+                        <input type="month" id="month-picker">
+                    </div>
+                    <div class="input-group yearly-panel hidden">
+                        <label for="year-picker">Year</label>
+                        <input type="number" id="year-picker" min="2020" max="2100">
+                    </div>
+                    <button id="showb">Refresh dashboard</button>
+                    <div class="status-bar">
+                        <span class="status-message">Switch between monthly and yearly insights, then refresh the dashboard.</span>
+                    </div>
+                </section>
+            </div>
+
+            <section class="card chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h2>Monthly summary</h2>
+                        <p class="status-message">Daily totals shown for the selected month.</p>
+                    </div>
+                </div>
+                <canvas id="canvas" aria-label="Income and outcome chart" role="img"></canvas>
+            </section>
+
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <strong id="total_income">Total income</strong>
+                    <span>Sum of income entries.</span>
+                </div>
+                <div class="stat-card">
+                    <strong id="total_outcome">Total outcome</strong>
+                    <span>Sum of outcome entries.</span>
+                </div>
+                <div class="stat-card">
+                    <strong id="avg_income">Average income</strong>
+                    <span>Average income per day.</span>
+                </div>
+                <div class="stat-card">
+                    <strong id="avg_outcome">Average outcome</strong>
+                    <span>Average outcome per day.</span>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="table-header">
+                    <h2>Records</h2>
+                    <p class="status-message">Edit or remove any record directly from the dashboard.</p>
+                </div>
+                <div class="records-table-wrapper">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="record-list"></tbody>
+                    </table>
+                    <div class="empty-state" id="empty-state">No records found for the selected month.</div>
+                </div>
+            </section>
+        </div>
+
+        <script type="text/javascript" src="{{ url_for('static', filename='js/script.js') }}"></script>
+    </body>
 </html>

@@ -34,44 +34,61 @@ class Money(db.Model, BaseModel):
         return '<income:{}>'.format(self.income)
     
     def to_dict(self) -> dict:
-        data = {
-                'income':self.income, 
-                'outcome':self.outcome,
-                'date':'{}/{}/{}'.format(self.date.day, self.date.month, self.date.year)
-                }
-        
-        return data
+        return {
+            'id': self.id,
+            'income': self.income,
+            'outcome': self.outcome,
+            'type': 'income' if self.income else 'outcome',
+            'amount': self.income if self.income else self.outcome,
+            'date': self.date.strftime('%Y-%m-%d'),
+            'date_display': self.date.strftime('%d/%m/%Y')
+        }
     
     @classmethod
-    def fetch_data(cls, month: int=DEFAULT_MONTHS):
+    def fetch_data(cls, month: int=DEFAULT_MONTHS, year: int=None):
         data = {}
+        if year is None:
+            year = datetime.utcnow().year
 
-        # thx for stackoverflow <3
-
-        result = cls.query.filter(
-                        extract('month', cls.date) == month).all()
+        query = cls.query.filter(
+            extract('month', cls.date) == month,
+            extract('year', cls.date) == year
+        ).all()
         
-        for res in result:
-        
-            date_format = res.date.strftime('%d/%m/%y')
+        for res in query:
+            date_format = res.date.strftime('%d/%m/%Y')
             if date_format not in ' '.join(data.keys()):
-                data[date_format] = {'income':[], 'outcome':[]}
-                data[date_format]['income'].append(res.income)
-                data[date_format]['outcome'].append(res.outcome)
-            else:
-                data[date_format]['income'].append(res.income)
-                data[date_format]['outcome'].append(res.outcome)
-                
+                data[date_format] = {'income': [], 'outcome': []}
+            data[date_format]['income'].append(res.income)
+            data[date_format]['outcome'].append(res.outcome)
 
         for key in data.keys():
             data[key]['inc_data'] = len(data[key]['income'])
             data[key]['out_data'] = len(data[key]['outcome'])
 
-            sum_inc = sum(data[key]['income'])
-            sum_out = sum(data[key]['outcome'])
+            data[key]['income'] = sum(data[key]['income'])
+            data[key]['outcome'] = sum(data[key]['outcome'])
 
-            data[key]['income'] = sum_inc
-            data[key]['outcome'] = sum_out
+        return data
 
-    
+    @classmethod
+    def fetch_yearly(cls, year: int=None):
+        if year is None:
+            year = datetime.utcnow().year
+
+        months = [
+            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        ]
+        data = {month_name: {'income': 0, 'outcome': 0, 'inc_data': 0, 'out_data': 0} for month_name in months}
+
+        query = cls.query.filter(extract('year', cls.date) == year).all()
+        for res in query:
+            month_index = res.date.month - 1
+            month_name = months[month_index]
+            data[month_name]['income'] += res.income
+            data[month_name]['outcome'] += res.outcome
+            data[month_name]['inc_data'] += 1 if res.income else 0
+            data[month_name]['out_data'] += 1 if res.outcome else 0
+
         return data

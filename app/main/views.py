@@ -3,4 +3,4 @@ from flask import render_template
 
 @main_blueprint.route('/')
 def main_index():
-    return render_template('index.html')
+    return render_template('dashboard.html')

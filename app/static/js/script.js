@@ -1,132 +1,383 @@
- $(document).ready(function() {
- 
-    const URL = location.protocol + '//' + document.domain + ':' + location.port
-    const date = new Date()
+﻿$(document).ready(function() {
+    const today = new Date();
+    const defaultMonth = today.toISOString().slice(0, 7);
+    const defaultDate = today.toISOString().slice(0, 10);
 
-    const chartCanvas = document.getElementById('canvas')
-    const total_income = document.getElementById('total_income')
-    const total_outcome = document.getElementById('total_outcome')
-    const avg_income = document.getElementById('avg_income')
-    const avg_outcome = document.getElementById('avg_outcome')
-    
+    const chartCanvas = document.getElementById('canvas');
+    const total_income = document.getElementById('total_income');
+    const total_outcome = document.getElementById('total_outcome');
+    const avg_income = document.getElementById('avg_income');
+    const avg_outcome = document.getElementById('avg_outcome');
+    const notification = document.getElementById('notification');
 
-    var default_month = date.getMonth() + 1 ;
+    const recordList = $('#record-list');
+    const emptyState = $('#empty-state');
+    const monthPicker = $('#month-picker');
+    const yearPicker = $('#year-picker');
+    const recordDate = $('#record-date');
+    const recordType = $('#record-type');
+    const amountField = $('#amount');
+    const addRecordButton = $('#add-record');
+    const refreshButton = $('#showb');
+    const themeToggle = $('#theme-toggle');
+    const viewModeButtons = $('.mode-btn');
+    const monthlyPanel = $('.monthly-panel');
+    const yearlyPanel = $('.yearly-panel');
 
-    socket = io.connect(URL)
-    socket.on('connect', function(){
-        console.log('socket connected')
-    })
+    const defaultYear = today.getFullYear();
 
-        
-    let dataChart = {
-        labels:[],
-        datasets:[{
-            label:'income',
-            fill:false, 
-            data:[],
-            borderColor: 'rgb(75, 192, 192)',
-            tension:0.1
-        },
-        {
-            label:'outcome',
-            fill:false,
-            data:[],
-            borderColor:'rgb(220,20,60)', 
+    monthPicker.val(defaultMonth);
+    yearPicker.val(defaultYear);
+    recordDate.val(defaultDate);
+    applyTheme(localStorage.getItem('theme') || 'light');
+    setViewMode('monthly');
+
+    function applyTheme(theme) {
+        if (theme === 'dark') {
+            document.body.classList.add('theme-dark');
+            themeToggle.text('Light theme');
+        } else {
+            document.body.classList.remove('theme-dark');
+            themeToggle.text('Dark theme');
         }
-        ]
-    }
- 
-    var config = {
-        type:'line',
-        data:dataChart,
-        options: {
-            responsive:true
-
-        }
+        localStorage.setItem('theme', theme);
     }
 
-    const chart = new Chart(chartCanvas.getContext('2d'), config)
+    function toggleTheme() {
+        applyTheme(document.body.classList.contains('theme-dark') ? 'light' : 'dark');
+    }
 
-    function store_data(m) {
-        var kons = load_data(m)
-        kons.then(function(resp) {
-            if(resp){
-                Object.keys(resp).forEach(i => {
-                    let total_inc = 0;
-                    let total_out = 0;
+    function setViewMode(mode) {
+        viewModeButtons.removeClass('active');
+        $(`.mode-btn[data-view="${mode}"]`).addClass('active');
+        if (mode === 'yearly') {
+            monthlyPanel.addClass('hidden');
+            yearlyPanel.removeClass('hidden');
+        } else {
+            monthlyPanel.removeClass('hidden');
+            yearlyPanel.addClass('hidden');
+        }
+    }
 
-                    total_inc += resp[i].income 
-                    total_out += resp[i].outcome 
-
-                    total_income.innerHTML = 'total income ' + total_inc 
-                    total_outcome.innerHTML = 'total outcome ' + total_out 
-    
-                    avg_income.innerHTML = 'average income ' + parseInt(total_inc / resp[i].inc_data)
-                    avg_outcome.innerHTML = 'average outcome ' + parseInt(total_out / resp[i].out_data)
-                })
-            }else{
-                alert('no data for shown');
+    const dataChart = {
+        labels: [],
+        datasets: [
+            {
+                label: 'Income',
+                fill: false,
+                data: [],
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.15)',
+                tension: 0.3,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            },
+            {
+                label: 'Outcome',
+                fill: false,
+                data: [],
+                borderColor: 'rgb(220,20,60)',
+                backgroundColor: 'rgba(220,20,60,0.15)',
+                tension: 0.3,
+                pointRadius: 4,
+                pointHoverRadius: 6
             }
-        })
+        ]
+    };
+
+    const config = {
+        type: 'line',
+        data: dataChart,
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        boxWidth: 12,
+                        padding: 16,
+                        color: '#22303c'
+                    }
+                },
+                title: {
+                    display: true,
+                    text: 'Income vs Outcome',
+                    padding: {
+                        top: 10,
+                        bottom: 10
+                    },
+                    color: '#22303c',
+                    font: {
+                        size: 16,
+                        weight: '600'
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        color: '#5f6d7a'
+                    }
+                },
+                y: {
+                    ticks: {
+                        color: '#5f6d7a',
+                        beginAtZero: true
+                    },
+                    grid: {
+                        color: 'rgba(200, 210, 220, 0.45)'
+                    }
+                }
+            }
+        }
+    };
+
+    const chart = new Chart(chartCanvas.getContext('2d'), config);
+
+    function showMessage(message, type = 'success') {
+        notification.textContent = message;
+        notification.className = `notification show ${type}`;
+        setTimeout(() => {
+            notification.className = 'notification';
+        }, 3500);
     }
 
-                                                                              
-    async function load_data(month){
-        var endpoint_uri = './api/getData?month=' + month 
-        let response = await fetch(endpoint_uri)
-        let json_response = await response.json()
-        let json_keys = await Object.keys(json_response)
-        let resp_length = await json_keys.length
-
-        if(resp_length == 0 ){
-            return false
-        }
-
-        for(let i in json_keys){
-            dataChart.labels[i] = json_keys[i]
-            dataChart.datasets[0].data[i] = json_response[json_keys[i]].income
-            dataChart.datasets[1].data[i] = json_response[json_keys[i]].outcome
-            chart.update()
-        }
-        return json_response
-
+    function getFilters() {
+        const mode = $('.mode-btn.active').data('view') || 'monthly';
+        const year = parseInt(yearPicker.val(), 10) || defaultYear;
+        const month = mode === 'monthly' ? parseInt(monthPicker.val().split('-')[1], 10) : null;
+        return { viewMode: mode, month, year };
     }
 
+    function resetChart() {
+        dataChart.labels.length = 0;
+        dataChart.datasets[0].data.length = 0;
+        dataChart.datasets[1].data.length = 0;
+        chart.update();
+    }
 
-    $('#addincome').on('click', function(){
-        var incomeval = $('#income')
-        incval = parseInt(incomeval.val())
-        socket.emit('send_data', {'type':'income','data':incval});
-        incomeval.val('')
-        
-    })
+    async function loadData(viewMode, month, year) {
+        const endpoint = viewMode === 'yearly'
+            ? `/api/getData?mode=yearly&year=${year}`
+            : `/api/getData?month=${month}&year=${year}`;
+        const response = await fetch(endpoint);
+        const json_response = await response.json();
+        const json_keys = Object.keys(json_response);
 
-    $('#addoutcome').on('click', function(){
-        var outcome = $('#outcome')
-        outcomeval = parseInt(outcome.val())
-        socket.emit('send_data', {'type':'outcome','data':outcomeval});
-        outcome.val('')
-
-    })
-    $('#showb').on('click', function(){
-        var shown = parseInt($('#shown').val())
-        if(isNaN(shown)){
-            alert('please enter the valid number of month')
-        }else{
-            console.log(shown)
-            store_data(shown)
+        if (json_keys.length === 0) {
+            resetChart();
+            return false;
         }
 
-    })
-    socket.on('message', function(data){
-        alert(data);
-        store_data(default_month)
-    })
-    store_data(default_month)
+        resetChart();
+        let totalInc = 0;
+        let totalOut = 0;
+        let countInc = 0;
+        let countOut = 0;
 
-    
+        json_keys.forEach((key) => {
+            const entry = json_response[key];
+            dataChart.labels.push(key);
+            dataChart.datasets[0].data.push(entry.income || 0);
+            dataChart.datasets[1].data.push(entry.outcome || 0);
+            totalInc += entry.income || 0;
+            totalOut += entry.outcome || 0;
+            countInc += entry.inc_data || 0;
+            countOut += entry.out_data || 0;
+        });
 
-   
-    
-})
- 
+        chart.options.plugins.title.text = viewMode === 'yearly'
+            ? `Yearly summary for ${year}`
+            : `Daily summary for ${month}/${year}`;
+        chart.update();
+
+        return {
+            totalInc,
+            totalOut,
+            avgInc: countInc ? Math.round(totalInc / countInc) : 0,
+            avgOut: countOut ? Math.round(totalOut / countOut) : 0
+        };
+    }
+
+    async function loadRecords(month, year) {
+        const route = month === null
+            ? `/api/records?year=${year}`
+            : `/api/records?month=${month}&year=${year}`;
+        const response = await fetch(route);
+        if (!response.ok) {
+            showMessage('Unable to load records.', 'error');
+            return [];
+        }
+        return await response.json();
+    }
+
+    function renderRecordRow(record) {
+        return `<tr data-id="${record.id}" data-date="${record.date}" data-type="${record.type}" data-amount="${record.amount}">
+            <td>${record.id}</td>
+            <td class="record-date">${record.date_display}</td>
+            <td class="record-type">${record.type}</td>
+            <td class="record-amount">${record.amount}</td>
+            <td class="table-actions">
+                <button class="edit-btn">Edit</button>
+                <button class="delete-btn delete">Delete</button>
+            </td>
+        </tr>`;
+    }
+
+    function displayRecords(records) {
+        recordList.empty();
+        if (!records.length) {
+            emptyState.show();
+            return;
+        }
+        emptyState.hide();
+        records.forEach((record) => recordList.append(renderRecordRow(record)));
+    }
+
+    async function refreshDashboard() {
+        const { viewMode, month, year } = getFilters();
+        const summary = await loadData(viewMode, month, year);
+        if (!summary) {
+            total_income.textContent = 'Total income: 0';
+            total_outcome.textContent = 'Total outcome: 0';
+            avg_income.textContent = 'Average income: 0';
+            avg_outcome.textContent = 'Average outcome: 0';
+        } else {
+            total_income.textContent = 'Total income: ' + summary.totalInc;
+            total_outcome.textContent = 'Total outcome: ' + summary.totalOut;
+            avg_income.textContent = 'Average income: ' + summary.avgInc;
+            avg_outcome.textContent = 'Average outcome: ' + summary.avgOut;
+        }
+
+        const records = await loadRecords(month, year);
+        displayRecords(records);
+    }
+
+    async function addRecord() {
+        const type = recordType.val();
+        const amount = parseInt(amountField.val(), 10);
+        const dateValue = recordDate.val();
+
+        if (!type) {
+            showMessage('Please select a record type.', 'error');
+            return;
+        }
+        if (!amount || isNaN(amount) || amount <= 0) {
+            showMessage('Enter a valid amount greater than zero.', 'error');
+            return;
+        }
+        if (!dateValue) {
+            showMessage('Choose a valid date for this entry.', 'error');
+            return;
+        }
+
+        const payload = { type, amount, date: dateValue };
+        const response = await fetch('/api/record', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            showMessage(error.error || 'Unable to save the record.', 'error');
+            return;
+        }
+
+        showMessage('Record added successfully.');
+        amountField.val('');
+        recordDate.val(defaultDate);
+        refreshDashboard();
+    }
+
+    async function updateRecord(recordId, payload) {
+        const response = await fetch(`/api/record/${recordId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            showMessage(error.error || 'Unable to update record.', 'error');
+            return false;
+        }
+        showMessage('Record updated successfully.');
+        return true;
+    }
+
+    async function deleteRecord(recordId) {
+        const response = await fetch(`/api/record/${recordId}`, { method: 'DELETE' });
+        if (!response.ok) {
+            showMessage('Unable to delete the record.', 'error');
+            return;
+        }
+        showMessage('Record deleted successfully.');
+        refreshDashboard();
+    }
+
+    recordList.on('click', '.edit-btn', function() {
+        const row = $(this).closest('tr');
+        const recordId = row.data('id');
+        const currentDate = row.data('date');
+        const currentType = row.data('type');
+        const currentAmount = row.data('amount');
+
+        row.find('.record-date').html(`<input type="date" class="edit-date" value="${currentDate}">`);
+        row.find('.record-type').html(`
+            <select class="edit-type">
+                <option value="income" ${currentType === 'income' ? 'selected' : ''}>Income</option>
+                <option value="outcome" ${currentType === 'outcome' ? 'selected' : ''}>Outcome</option>
+            </select>
+        `);
+        row.find('.record-amount').html(`<input type="number" min="0" class="edit-amount" value="${currentAmount}">`);
+        row.find('.table-actions').html(`
+            <button class="save-btn">Save</button>
+            <button class="cancel-btn cancel">Cancel</button>
+        `);
+    });
+
+    recordList.on('click', '.cancel-btn', function() {
+        refreshDashboard();
+    });
+
+    recordList.on('click', '.save-btn', async function() {
+        const row = $(this).closest('tr');
+        const recordId = row.data('id');
+        const typeValue = row.find('.edit-type').val();
+        const amountValue = parseInt(row.find('.edit-amount').val(), 10);
+        const dateValue = row.find('.edit-date').val();
+
+        if (!typeValue || isNaN(amountValue) || amountValue <= 0 || !dateValue) {
+            showMessage('Fill out date, type, and a valid amount before saving.', 'error');
+            return;
+        }
+
+        const success = await updateRecord(recordId, {
+            type: typeValue,
+            amount: amountValue,
+            date: dateValue
+        });
+        if (success) {
+            refreshDashboard();
+        }
+    });
+
+    recordList.on('click', '.delete-btn', function() {
+        const recordId = $(this).closest('tr').data('id');
+        deleteRecord(recordId);
+    });
+
+    viewModeButtons.on('click', function() {
+        setViewMode($(this).data('view'));
+        refreshDashboard();
+    });
+
+    themeToggle.on('click', toggleTheme);
+    addRecordButton.on('click', addRecord);
+    refreshButton.on('click', refreshDashboard);
+
+    refreshDashboard();
+});
